@@ -1,0 +1,262 @@
+<!DOCTYPE html>
+<html lang="sr">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Riot LoL Stats — mečevi i sati po modu</title>
+<style>
+  :root {
+    --bg:#0a1428; --bg2:#0f1f3d; --card:#10233f; --line:#1e3a5f;
+    --gold:#c8aa6e; --gold-bright:#f0e6d2; --blue:#0ac8b9;
+    --text:#cdd6e4; --muted:#7e8aa0; --win:#28c76f; --loss:#ea5455;
+  }
+  * { box-sizing:border-box; }
+  body {
+    margin:0; font-family:"Segoe UI",system-ui,sans-serif;
+    background:radial-gradient(1200px 600px at 50% -10%,var(--bg2),var(--bg));
+    color:var(--text); min-height:100vh; padding:32px 16px 64px;
+  }
+  .wrap { max-width:980px; margin:0 auto; }
+  h1 { color:var(--gold-bright); font-weight:700; letter-spacing:.5px; margin:0 0 4px; font-size:26px; }
+  .sub { color:var(--muted); margin:0 0 24px; font-size:14px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:20px; margin-bottom:20px; }
+  form { display:grid; grid-template-columns:2fr 1fr 1fr auto; gap:12px; align-items:end; }
+  label { display:block; font-size:12px; color:var(--gold); margin-bottom:6px; text-transform:uppercase; letter-spacing:.5px; }
+  input, select {
+    width:100%; background:#0a182e; border:1px solid var(--line); color:var(--text);
+    padding:11px 12px; border-radius:8px; font-size:14px; outline:none;
+  }
+  input:focus, select:focus { border-color:var(--gold); }
+  button {
+    background:linear-gradient(180deg,#c8aa6e,#a17e3e); color:#0a1428; border:0;
+    padding:12px 22px; border-radius:8px; font-weight:700; font-size:14px; cursor:pointer; white-space:nowrap;
+  }
+  button:disabled { opacity:.55; cursor:default; }
+  .hint { font-size:12px; color:var(--muted); margin-top:12px; }
+  .hint code { color:var(--gold); }
+
+  .stats-grid { display:grid; grid-template-columns:repeat(4,1fr); gap:12px; }
+  .stat { background:var(--bg2); border:1px solid var(--line); border-radius:10px; padding:16px; text-align:center; }
+  .stat .num { font-size:30px; font-weight:800; color:var(--gold-bright); line-height:1.1; }
+  .stat .lbl { font-size:12px; color:var(--muted); margin-top:6px; text-transform:uppercase; letter-spacing:.5px; }
+  .num.blue { color:var(--blue); }
+
+  h2 { color:var(--gold); font-size:16px; margin:0 0 14px; text-transform:uppercase; letter-spacing:1px; }
+  .two-col { display:grid; grid-template-columns:1fr 1fr; gap:20px; }
+
+  .mode-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(180px,1fr)); gap:12px; }
+  .mode {
+    background:var(--bg2); border:1px solid var(--line); border-radius:10px; padding:16px;
+    border-left:4px solid var(--gold);
+  }
+  .mode .name { color:var(--gold-bright); font-weight:700; font-size:15px; }
+  .mode .big { font-size:24px; font-weight:800; margin:8px 0 2px; }
+  .mode .meta { font-size:12px; color:var(--muted); }
+  .mode.ranked { border-left-color:#f0b232; }
+  .mode.normal { border-left-color:#0ac8b9; }
+  .mode.aram { border-left-color:#9b6dff; }
+  .mode.coop { border-left-color:#5b8def; }
+  .mode.other { border-left-color:#7e8aa0; }
+
+  table { width:100%; border-collapse:collapse; font-size:13px; }
+  th, td { text-align:left; padding:8px 10px; border-bottom:1px solid var(--line); }
+  th { color:var(--muted); font-weight:600; font-size:11px; text-transform:uppercase; }
+  .tag-win { color:var(--win); font-weight:700; }
+  .tag-loss { color:var(--loss); font-weight:700; }
+  .bar { height:6px; background:var(--line); border-radius:4px; overflow:hidden; margin-top:4px; }
+  .bar > span { display:block; height:100%; background:var(--gold); }
+
+  .msg { padding:14px 16px; border-radius:8px; font-size:14px; }
+  .msg.err { background:rgba(234,84,85,.12); border:1px solid var(--loss); color:#ffb3b3; }
+  .msg.info { background:rgba(10,200,185,.1); border:1px solid var(--blue); color:#aef; }
+  .progress { height:10px; background:var(--line); border-radius:6px; overflow:hidden; margin-top:12px; }
+  .progress > span { display:block; height:100%; background:linear-gradient(90deg,var(--blue),var(--gold)); width:0; transition:width .3s; }
+  .footnote { font-size:11px; color:var(--muted); margin-top:12px; line-height:1.6; }
+  @media (max-width:720px) {
+    form { grid-template-columns:1fr 1fr; }
+    .stats-grid { grid-template-columns:repeat(2,1fr); }
+    .two-col { grid-template-columns:1fr; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>⚔️ Riot LoL Stats</h1>
+  <p class="sub">Svi tvoji mečevi, razbijeno po modu (ranked / normal / ARAM / ostalo) — broj i sati — preko zvaničnog Riot API-ja, bez lozinke.</p>
+
+  <div class="card">
+    <form id="form">
+      <div>
+        <label>Riot ID</label>
+        <input id="riotId" placeholder="Ime#TAG  (npr. Faker#KR1)" autocomplete="off" />
+      </div>
+      <div>
+        <label>Region</label>
+        <select id="region">
+          <option value="europe">Europe (EUW/EUNE/TR/RU)</option>
+          <option value="americas">Americas (NA/BR/LAN/LAS)</option>
+          <option value="asia">Asia (KR/JP)</option>
+          <option value="sea">SEA (OCE/PH/SG/TH/TW/VN)</option>
+        </select>
+      </div>
+      <div>
+        <label>Koliko mečeva</label>
+        <select id="count">
+          <option value="20">20 (brzo)</option>
+          <option value="50" selected>50</option>
+          <option value="100">100</option>
+          <option value="200">200</option>
+          <option value="500">500 (sporo)</option>
+          <option value="all">SVE dostupne (najsporije)</option>
+        </select>
+      </div>
+      <button id="btn" type="submit">Izračunaj</button>
+    </form>
+    <p class="hint">„SVE dostupne" povlači detalje svakog meča (queue + trajanje se dobijaju samo iz detalja). Zbog Riot ograničenja brzine (≈100 zahteva / 2 min na dev ključu) to traje — ~2 min na svakih 100 mečeva. Progres se prikazuje uživo.</p>
+  </div>
+
+  <div id="message"></div>
+  <div id="results"></div>
+</div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const fmtDate = (ts) => ts ? new Date(ts).toLocaleDateString('sr-RS', { day:'2-digit', month:'2-digit', year:'numeric' }) : '—';
+const esc = (s) => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const hm = (sec) => `${Math.floor(sec/3600)}h ${Math.round((sec%3600)/60)}m`;
+const catClass = (n) => ({Ranked:'ranked',Normal:'normal',ARAM:'aram','Co-op vs AI':'coop'}[n] || 'other');
+
+let es = null;
+function setMsg(html, type) { $('message').innerHTML = html ? `<div class="msg ${type}">${html}</div>` : ''; }
+
+$('form').addEventListener('submit', (e) => {
+  e.preventDefault();
+  const riotId = $('riotId').value.trim();
+  const region = $('region').value;
+  const count = $('count').value;
+  if (!riotId.includes('#')) { setMsg('Unesi Riot ID u formatu <b>Ime#TAG</b>.', 'err'); return; }
+
+  if (es) es.close();
+  $('btn').disabled = true;
+  $('results').innerHTML = '';
+  setMsg('Pokrećem…<div class="progress"><span id="pbar"></span></div>', 'info');
+
+  es = new EventSource(`/api/stats?riotId=${encodeURIComponent(riotId)}&region=${region}&count=${count}`);
+
+  es.addEventListener('progress', (ev) => {
+    const p = JSON.parse(ev.data);
+    let pct = 0, txt = esc(p.message || '');
+    if (p.phase === 'details' && p.total) pct = Math.round(p.processed / p.total * 100);
+    else if (p.phase === 'ids') pct = 5;
+    setMsg(`${txt}<div class="progress"><span id="pbar" style="width:${pct}%"></span></div>`, 'info');
+  });
+
+  es.addEventListener('done', (ev) => {
+    es.close(); $('btn').disabled = false;
+    setMsg('', '');
+    render(JSON.parse(ev.data));
+  });
+
+  es.addEventListener('error', (ev) => {
+    $('btn').disabled = false;
+    if (ev.data) { try { setMsg('Greška: ' + esc(JSON.parse(ev.data).error), 'err'); } catch { setMsg('Greška u komunikaciji sa serverom.', 'err'); } }
+    else setMsg('Veza prekinuta (proveri da li server radi).', 'err');
+    if (es) es.close();
+  });
+});
+
+function render(d) {
+  const maxChamp = d.topChamps[0]?.games || 1;
+  const maxQ = d.byQueue[0]?.seconds || 1;
+
+  const html = `
+    <div class="card">
+      <h2>${esc(d.account.gameName)}#${esc(d.account.tagLine)}</h2>
+      <div class="stats-grid">
+        <div class="stat"><div class="num">${d.analyzed}</div><div class="lbl">Ukupno mečeva</div></div>
+        <div class="stat"><div class="num blue">${hm(d.totalSeconds)}</div><div class="lbl">Ukupno odigrano</div></div>
+        <div class="stat"><div class="num">${d.winrate ?? '—'}%</div><div class="lbl">Winrate (${d.wins}W/${d.losses}L)</div></div>
+        <div class="stat"><div class="num">${d.avgMinutes} min</div><div class="lbl">Prosečan meč</div></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Po modu — broj mečeva i sati</h2>
+      <div class="mode-grid">
+        ${d.byCategory.map(c => `
+          <div class="mode ${catClass(c.name)}">
+            <div class="name">${esc(c.name)}</div>
+            <div class="big">${c.games} mečeva</div>
+            <div class="meta">${hm(c.seconds)} • ${c.winrate ?? '—'}% WR (${c.wins}W/${c.losses}L)</div>
+          </div>`).join('')}
+      </div>
+      <p class="footnote">Procenat sati po modu = trajanje mečeva tog moda / ukupno trajanje.</p>
+    </div>
+
+    <div class="two-col">
+      <div class="card">
+        <h2>Detaljno po queue-u</h2>
+        <table>
+          <thead><tr><th>Mod (queue)</th><th>Mečeva</th><th>Sati</th></tr></thead>
+          <tbody>
+          ${d.byQueue.map(q => `
+            <tr>
+              <td>${esc(q.queue)}</td>
+              <td>${q.games}</td>
+              <td>
+                <div>${q.hours} h</div>
+                <div class="bar"><span style="width:${Math.round(q.seconds/maxQ*100)}%"></span></div>
+              </td>
+            </tr>`).join('')}
+          </tbody>
+        </table>
+      </div>
+
+      <div class="card">
+        <h2>Najigraniji šampioni</h2>
+        <table>
+          ${d.topChamps.length ? d.topChamps.map(c => `
+            <tr>
+              <td>${esc(c.name)}</td>
+              <td style="width:130px">
+                <div style="text-align:right">${c.games}×</div>
+                <div class="bar"><span style="width:${Math.round(c.games/maxChamp*100)}%"></span></div>
+              </td>
+            </tr>`).join('') : '<tr><td>Nema podataka</td></tr>'}
+        </table>
+        <h2 style="margin-top:20px">KDA</h2>
+        <table>
+          <tr><td>Prosek</td><td style="text-align:right"><b>${d.kda}</b></td></tr>
+          <tr><td>K / D / A (ukupno)</td><td style="text-align:right">${d.kills} / ${d.deaths} / ${d.assists}</td></tr>
+          <tr><td>Period</td><td style="text-align:right">${fmtDate(d.firstTs)} – ${fmtDate(d.lastTs)}</td></tr>
+        </table>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Poslednji mečevi</h2>
+      <table>
+        <thead><tr><th>Datum</th><th>Mod</th><th>Šampion</th><th>Rezultat</th><th>KDA</th><th>Trajanje</th></tr></thead>
+        <tbody>
+          ${d.matches.slice(0, 40).map(mt => `
+            <tr>
+              <td>${fmtDate(mt.timestamp)}</td>
+              <td>${esc(mt.queue)}</td>
+              <td>${esc(mt.champion || '—')}</td>
+              <td class="${mt.win === null ? '' : (mt.win ? 'tag-win' : 'tag-loss')}">${mt.win === null ? '—' : (mt.win ? 'POBEDA' : 'PORAZ')}</td>
+              <td>${mt.champion ? `${mt.kills}/${mt.deaths}/${mt.assists}` : '—'}</td>
+              <td>${Math.floor(mt.durationSec/60)}:${String(mt.durationSec%60).padStart(2,'0')}</td>
+            </tr>`).join('')}
+        </tbody>
+      </table>
+      <p class="footnote">
+        ${d.fromCache ? `⚡ ${d.fromCache} mečeva učitano iz keša (instant), ${d.fetchedNew} novih povučeno sa API-ja.<br>` : ''}
+        „Ukupno odigrano" = zbir trajanja mečeva (ne računa vreme u meniju/lobiju/champ-select). Riot ne nudi „ukupno sati od kreiranja naloga" kao jedan broj — ovo je zbir svih mečeva koje API vraća (match istorija ide ~2 god. unazad za većinu modova).
+      </p>
+    </div>
+  `;
+  $('results').innerHTML = html;
+}
+</script>
+</body>
+</html>

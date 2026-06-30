@@ -1,0 +1,27 @@
+# --- SECRETS: never commit your Riot API key ---
+.riot_key
+.env
+.env.*
+
+# Claude / agent folders
+.claude/
+.claude
+
+# Local cache / generated data
+cache/
+data/
+*.cache
+
+# Dependencies (none needed, but just in case)
+node_modules/
+
+# Logs
+*.log
+npm-debug.log*
+
+# OS / editor junk
+Thumbs.db
+desktop.ini
+.DS_Store
+.vscode/
+.idea/
